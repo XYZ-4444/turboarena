@@ -41,7 +41,7 @@ const MATCH_MODE_NAMES = {
   bot: "1v1 Computer Rival",
   local: "1v1 Local Controllers",
   bot2v2: "2v2 Bot Match",
-  boomerang: "Boomerang 1v1v1",
+  boomerang: "1v1v1",
   local2v2: "2v2 Local / Phone Controllers",
 };
 
@@ -720,18 +720,27 @@ const ARENA_THEMES = {
 };
 const ARENA_IDS = Object.keys(ARENA_THEMES);
 
+// Reuse the existing audio profiles while keeping the two map lists independent.
+const TRIO_THEMES = typeof window === "undefined" ? {} : Object.fromEntries(
+  Object.entries(TrioArena.themes).map(([id, theme]) =>
+    [id, { ...ARENA_THEMES[theme.base], ...theme, id }]),
+);
+
 function arenaTheme(id) {
+  if (Object.hasOwn(TRIO_THEMES, id)) return TRIO_THEMES[id];
   return Object.hasOwn(ARENA_THEMES, id) ? ARENA_THEMES[id] : ARENA_THEMES.neon;
 }
 
 class ArenaManager {
-  constructor() {
-    this.selected = "neon";
+  constructor(ids = ARENA_IDS, storageKey = "turbo-arena-arena") {
+    this.ids = ids;
+    this.storageKey = storageKey;
+    this.selected = ids[0];
     try {
-      const saved = localStorage.getItem("turbo-arena-arena");
-      if (saved === "random" || ARENA_IDS.includes(saved)) this.selected = saved;
+      const saved = localStorage.getItem(storageKey);
+      if (saved === "random" || ids.includes(saved)) this.selected = saved;
     } catch {}
-    this.active = this.selected === "random" ? "neon" : this.selected;
+    this.active = this.selected === "random" ? ids[0] : this.selected;
     this.matchArena = null;
     this.effects = Array.from({ length: 34 }, (_, i) => ({
       x: this.seed(i + 35), y: this.seed(i + 130), speed: 0.009 + this.seed(i + 247) * 0.023,
@@ -750,15 +759,15 @@ class ArenaManager {
   }
 
   select(id, ready) {
-    if (id !== "random" && !ARENA_IDS.includes(id)) return;
+    if (id !== "random" && !this.ids.includes(id)) return;
     this.selected = id;
     if (ready && id !== "random") this.active = id;
-    try { localStorage.setItem("turbo-arena-arena", id); } catch {}
+    try { localStorage.setItem(this.storageKey, id); } catch {}
   }
 
   beginMatch() {
     if (this.selected === "random") {
-      const choices = ARENA_IDS.filter((id) => id !== this.matchArena);
+      const choices = this.ids.filter((id) => id !== this.matchArena);
       this.active = choices[Math.floor(Math.random() * choices.length)];
     } else this.active = this.selected;
     this.matchArena = this.active;
@@ -1002,9 +1011,19 @@ class ArenaManager {
   preview(canvas, pitch, id) {
     const g = canvas.getContext("2d");
     if (!g) return;
+    if (Object.hasOwn(TRIO_THEMES, id)) {
+      TrioArena.paint(g, id, "medium");
+      g.save();
+      g.scale(canvas.width / pitch.W, canvas.height / pitch.H);
+      StadiumFX.bake(g, pitch, arenaTheme(id), "medium");
+      g.restore();
+      TrioArena.labels(g);
+      return;
+    }
     g.save();
     g.scale(canvas.width / pitch.W, canvas.height / pitch.H);
     this.background(g, pitch, arenaTheme(id), "medium");
+    StadiumFX.bake(g, pitch, arenaTheme(id), "medium");
     g.restore();
   }
 
@@ -1260,9 +1279,21 @@ function startBrowserGame() {
     (ALL_SLOTS.includes(params.get("team")) ? params.get("team") : "blue");
   const role = isPad ? "controller" : "game";
   const audioManager = new AudioManager(isPad);
-  const arenas = isPad ? null : new ArenaManager();
+  const regularArenas = isPad ? null : new ArenaManager();
+  let arenas = regularArenas, trioArenas;
+  function setMatchMode(mode) {
+    matchMode = mode;
+    if (trio() && !trioArenas)
+      trioArenas = new ArenaManager(Object.keys(TRIO_THEMES), "turbo-arena-trio-map");
+    const next = trio() ? trioArenas : regularArenas;
+    if (next === arenas) return;
+    next.adaptive = arenas.adaptive;
+    arenas = next;
+    invalidateCaches();
+    updateArenaLabel();
+  }
   const carColorsByFormat = {
-    boomerang: loadCarColors(CAR_COLOR_PROFILES.boomerang),
+    boomerang: CAR_COLOR_PROFILES.boomerang.defaults,
     "1v1": loadCarColors(CAR_COLOR_PROFILES["1v1"]),
     "2v2": loadCarColors(CAR_COLOR_PROFILES["2v2"]),
   };
@@ -1531,8 +1562,10 @@ function startBrowserGame() {
 
     refreshCarEditor = (online = false) => {
       const format = currentFormat();
-      const isTrio = (isPad ? remoteState?.mode : matchMode) === "boomerang";
-      const profile = isTrio ? { slots: trioSlots } : CAR_COLOR_PROFILES[format];
+      const isTrio = format === "boomerang";
+      // In three-way play the car color identifies the goal it defends.
+      root.hidden = isTrio;
+      const profile = CAR_COLOR_PROFILES[format];
       if (!isPad && !profile.slots.includes(selected)) selected = profile.slots[0];
       if (shownFormat !== format) {
         shownFormat = format;
@@ -1731,7 +1764,8 @@ function startBrowserGame() {
     const team = slotTeam(slot);
     const name = padPrefs.name || cleanName(remoteState?.names?.[slot]);
     setText("padUsername", name || "Player " + label.slice(1));
-    if (remoteState?.mode === "boomerang")
+    $("padTeam").style.color = format === "boomerang" ? remoteState.carColors?.[slot] || "" : "";
+    if (format === "boomerang")
       return setText("padTeam", home[slot] ? label + " · " + home[slot] : "Spectator");
     setText("padTeam", label + " · " + (active ? teamName(team) + " Team" : "2v2 slot"));
   }
@@ -2084,10 +2118,13 @@ function startBrowserGame() {
       const three = remoteState.mode === "boomerang";
       $("remoteBlue").previousElementSibling.textContent = three ? "P1" : "Blue";
       $("remoteOrange").previousElementSibling.textContent = three ? "P3" : "Orange";
+      $("padRight").hidden = !three;
+      $("padRight").parentElement.classList.toggle("is-trio", three);
+      if (three) syncPadScore("remoteRight", remoteState.topScore);
       syncPadScore("remoteBlue", remoteState.blue);
       syncPadScore("remoteOrange", remoteState.orange);
       setText("remoteTime", fmt(remoteState.time));
-      setText("padClockLabel", remoteState.mode === "boomerang" ? "P2 · " + remoteState.topScore : remoteState.overtime ? "OT" : "Time");
+      setText("padClockLabel", remoteState.overtime ? "OT" : "Time");
       return;
     }
 
@@ -2279,7 +2316,7 @@ function startBrowserGame() {
         const edit = readCarColorEdit(message);
         const format = carFormat(matchMode);
         if (
-          edit?.format === format &&
+          !trio() && edit?.format === format &&
           peer.slot === message.slot &&
           activeSlots().includes(peer.slot)
         ) {
@@ -3029,7 +3066,7 @@ function startBrowserGame() {
       ],
     },
   };
-  ARENAS.boomerang = { ...ARENAS["2v2"], CY: 263 };
+  ARENAS.boomerang = TrioArena.pitch;
   let W = 960,
     H = 540,
     L = 82,
@@ -3081,10 +3118,10 @@ function startBrowserGame() {
   const matchHumanSlots = new Set();
   const rematchRequests = new Set();
   const trio = () => matchMode === "boomerang";
+  const compactTrio = matchMedia("(max-width: 640px)");
   const trioSlots = CAR_COLOR_PROFILES.boomerang.slots;
   let topScore = 0;
   const scoreOf = s => s === "blue" ? blue : s === "orange" ? orange : topScore;
-  const trioBoard = () => trioSlots.map(s => PLAYER_ID[s] + " " + scoreOf(s)).join("   /   ");
   const activeSlots = () => trio() ? trioSlots :
     CAR_COLOR_PROFILES[carFormat(matchMode)].slots;
   const isBotSlot = (s) => {
@@ -3162,11 +3199,7 @@ function startBrowserGame() {
   let cars = [],
     ball = { x: CX, y: CY, vx: 0, vy: 0 };
   const carBySlot = (s) => cars.find((c) => c.slot === s);
-  const GFX_PRESETS = {
-    low: { glow: false, maxParticles: 60, maxTrail: 8, burstScale: 0.45 },
-    medium: { glow: false, maxParticles: 150, maxTrail: 14, burstScale: 0.75 },
-    high: { glow: true, maxParticles: 280, maxTrail: 24, burstScale: 1 },
-  };
+  const GFX_PRESETS = StadiumFX.presets;
   let graphics = "medium";
   try {
     const savedGfx = localStorage.getItem("turbo-arena-graphics");
@@ -3201,7 +3234,9 @@ function startBrowserGame() {
     const off = document.createElement("canvas");
     off.width = W;
     off.height = H;
-    arenas.background(off.getContext("2d"), ARENAS[carFormat(matchMode)], arenas.theme, arenas.quality(graphics));
+    if (trio()) TrioArena.paint(off.getContext("2d"), arenas.active, arenas.quality(graphics));
+    else arenas.background(off.getContext("2d"), ARENAS[carFormat(matchMode)], arenas.theme, arenas.quality(graphics));
+    StadiumFX.bake(off.getContext("2d"), ARENAS[carFormat(matchMode)], arenas.theme, arenas.quality(graphics));
     bgCanvas = off;
     bgCacheKey = cacheKey;
   }
@@ -3372,7 +3407,18 @@ function startBrowserGame() {
     );
   }
   function hud() {
-    if (trio()) setText("matchLabel", "P2 · RIGHT  " + topScore);
+    if (trio()) {
+      setText("trioBlue", String(blue));
+      setText("trioRight", String(topScore));
+      setText("trioBottom", String(orange));
+      setText("trioTime", fmt(time));
+      for (const car of cars) {
+        const meter = getHudEl("energy-" + car.slot);
+        const value = Math.round(car.boost);
+        if (meter.value !== value) meter.value = value;
+      }
+      return;
+    }
     setText("blueScore", String(blue));
     setText("orangeScore", String(orange));
     setText("clock", overtime ? "OT " + fmt(time) : fmt(time));
@@ -3391,7 +3437,7 @@ function startBrowserGame() {
       "blueBoost",
       "blueBoostTag",
       "blueBoostEta",
-      two && !trio() ? [carBySlot("blue"), carBySlot("blue2")] : [carBySlot("blue")],
+      two ? [carBySlot("blue"), carBySlot("blue2")] : [carBySlot("blue")],
     );
     updateBoostMeter(
       "orangeBoostBox",
@@ -3399,15 +3445,16 @@ function startBrowserGame() {
       "orangeBoost",
       "orangeBoostTag",
       "orangeBoostEta",
-      two && !trio() ? [carBySlot("orange"), carBySlot("orange2")] : [carBySlot("orange")],
+      two ? [carBySlot("orange"), carBySlot("orange2")] : [carBySlot("orange")],
     );
   }
   function updatePerfHud(now) {
     if (!perf.showHud || isPad || now - perf.lastHudAt < 250) return;
     perf.lastHudAt = now;
     let connected = 0;
-    for (const s of ALL_SLOTS) if (live(s)) connected++;
-    const maxSlots = is2v2Mode(matchMode) ? 4 : 2;
+    const slots = trio() ? trioSlots : ALL_SLOTS;
+    for (const s of slots) if (live(s)) connected++;
+    const maxSlots = trio() ? 3 : is2v2Mode(matchMode) ? 4 : 2;
     setText("pfFps", String(Math.round(perf.fps)));
     setText("pfFrame", perf.frameMs.toFixed(1) + "ms");
     setText("pfRtt", perf.rtt !== null ? Math.round(perf.rtt) + "ms" : "--");
@@ -3457,14 +3504,8 @@ function startBrowserGame() {
     applyArena(is2v2Mode(matchMode));
     cars = activeSlots().map(makeCar);
     if (trio()) {
-      pads = [];
-      for (const edge of arms) {
-        pads.push({ x: CX + edge.x * 231, y: CY + edge.y * 231, cd: 0 });
-        Object.assign(carBySlot(edge.slot), {
-          x: CX + edge.x * 182, y: CY + edge.y * 182,
-          a: Math.atan2(-edge.y, -edge.x)
-        });
-      }
+      for (const { slot, x, y, a } of TrioArena.spawns)
+        Object.assign(carBySlot(slot), { x, y, a, prevX: x, prevY: y });
     }
     ball = { x: CX, y: CY, vx: 0, vy: 0 };
     pads.forEach((p) => (p.cd = 0));
@@ -3487,6 +3528,7 @@ function startBrowserGame() {
   }
   let activeTournamentMatch = null;
   function updateModeLabels() {
+    arenaPanel.classList.toggle("is-trio", trio());
     const m = matchMode;
     const two = is2v2Mode(m);
     const orangeId = playerId("orange", carFormat(m));
@@ -3502,12 +3544,7 @@ function startBrowserGame() {
       }
       return;
     }
-    if (trio()) {
-      $("blueScore").previousElementSibling.textContent = "P1 · LEFT";
-      $("orangeName").textContent = "P3 · BOTTOM";
-      setText("matchLabel", "P2 · RIGHT  " + topScore);
-      return;
-    }
+    if (trio()) return;
     const blueName = !two && slotNames.blue ? slotNames.blue.toUpperCase() : "";
     const orangeCustom =
       !two && slotNames.orange ? slotNames.orange.toUpperCase() : "";
@@ -3545,7 +3582,7 @@ function startBrowserGame() {
     if (!["ready", "over"].includes(phase)) return;
     if (activeTournamentMatch) {
       const tm = activeTournamentMatch;
-      matchMode = tm.mode;
+      setMatchMode(tm.mode);
       difficulty = normalizeDifficulty(tm.difficulty);
       time = tm.duration;
       if (tm.arena === "random") {
@@ -3554,7 +3591,7 @@ function startBrowserGame() {
         arenas.active = tm.arena;
       }
     } else {
-      matchMode = $("mode").value;
+      setMatchMode($("mode").value);
       difficulty = normalizeDifficulty($("difficulty").value);
       time = syncDurationSelect($("duration"), matchMode);
       arenas.beginMatch();
@@ -3630,7 +3667,7 @@ function startBrowserGame() {
       const title = leaders.length === 1 ? PLAYER_ID[leaders[0]] + " wins!" : "Draw";
       lockSetup(false);
       $("pause").disabled = true;
-      overlay("BOOMERANG", title, trioBoard(), "Play again");
+      overlay("1V1V1", title, arenas.theme.name, "Play again");
       hud();
       sendState(true);
       return;
@@ -3680,6 +3717,13 @@ function startBrowserGame() {
       matchStats.trioGoal(team, defender);
       outcome = ball.last === defender ? "own" : "scored";
       if (team === "blue2") topScore++;
+      if (team && !motionQuery.matches) {
+        const counter = { blue: "trioBlue", blue2: "trioRight", orange: "trioBottom" }[team];
+        $(counter).parentElement.animate([
+          { filter: "brightness(2.2)", transform: "skewX(-12deg) scale(1.08)" },
+          { filter: "brightness(1)", transform: "skewX(-12deg)" },
+        ], 420);
+      }
     } else outcome = matchStats.goal(team);
     if (team === "blue") blue++;
     if (team === "orange") orange++;
@@ -4626,11 +4670,15 @@ function startBrowserGame() {
   }
   function drawField() {
     const cacheKey = arenas.active + ":" + W + ":" + arenas.quality(graphics);
-    if (trio()) drawTrio();
-    else if (!bgCanvas || bgCacheKey !== cacheKey) {
-      buildBgCache(cacheKey);
+    if (!bgCanvas || bgCacheKey !== cacheKey) buildBgCache(cacheKey);
+    ctx.drawImage(bgCanvas, 0, 0);
+    if (trio()) {
+      TrioArena.labels(ctx, ball, cars, compactTrio.matches);
+      TrioArena.project(ctx);
+      if (phase === "countdown") {
+        for (const s of TrioArena.spawns) circle(s.x, s.y, 32, s.color + "19", s.color, 2);
+      }
     }
-    if (!trio()) ctx.drawImage(bgCanvas, 0, 0);
     const useGlow = arenas.quality(graphics) === "high";
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
@@ -4773,12 +4821,19 @@ function startBrowserGame() {
   }
 
   function drawPlayerMarker(c, label, currentSlot) {
-    const y = c.y - 32;
+    const markerBelow = trio() && Math.abs(c.x - ball.x) < 39 && Math.abs(c.y - 38 - ball.y) < 30;
+    const y = trio() ? c.y + (markerBelow ? 40 : -38) : c.y - 32;
     ctx.save();
     ctx.translate(c.x, y);
+    if (trio()) {
+      const size = compactTrio.matches ? 1.28 : 1;
+      ctx.scale(size, size / TrioArena.sy);
+    }
     rect(-21, -8, 42, 17, 6, "#08101a");
     ctx.fillStyle = TEAM_COLOR[c.team];
-    if (c.team === "blue") {
+    if (trio()) {
+      circle(-12, 0, 3.5, carColorsByFormat.boomerang[c.slot]);
+    } else if (c.team === "blue") {
       circle(-12, 0, 3, TEAM_COLOR.blue);
     } else {
       ctx.beginPath();
@@ -4795,14 +4850,14 @@ function startBrowserGame() {
     ctx.fillText(label, 5, 0);
     const bot = isBotSlot(c.slot);
     const name = slotNames[c.slot] || (bot ? "BOT" : "");
-    if (name) {
+    if (name && !markerBelow) {
       ctx.font = "bold 10px system-ui";
       ctx.strokeStyle = "#08101a";
       ctx.lineWidth = 3;
       ctx.strokeText(name.toUpperCase(), 0, -15);
       ctx.fillText(name.toUpperCase(), 0, -15);
     }
-    if (c.slot === currentSlot) {
+    if (c.slot === currentSlot && !markerBelow) {
       const tip = name ? -23 : -11;
       ctx.beginPath();
       ctx.moveTo(-5, tip - 6);
@@ -4922,118 +4977,8 @@ function startBrowserGame() {
     }
   }
   const home = { blue: "LEFT", blue2: "RIGHT", orange: "BOTTOM" };
-  const reach = 350, halfWidth = 86, mouth = 54;
-  const arms = ["blue2", "orange", "blue"].map((slot, i) => {
-    const angle = -Math.PI / 6 + i * TAU / 3;
-    return { slot, angle, x: Math.cos(angle), y: Math.sin(angle) };
-  });
-  // Clockwise outline shared by the pitch, goal mouths and collision segments.
-  const outline = arms.flatMap(({x, y, slot}) => [
-    [74, -halfWidth], [reach-18, -halfWidth], [reach, -halfWidth+18],
-    [reach, -mouth, slot], [reach, mouth], [reach, halfWidth-18],
-    [reach-18, halfWidth], [74, halfWidth]
-  ].map(([u,v,goal]) => ({ x: u*x-v*y, y: u*y+v*x, goal })));
-  const walls = outline.map((p,i) => {
-    const q = outline[(i+1)%outline.length];
-    const dx = q.x-p.x, dy = q.y-p.y;
-    return { ...p, dx, dy, length2: dx*dx+dy*dy };
-  });
-
   function containTrio(e, radius) {
-    // Nearest points on finite segments also cover the re-entrant corners.
-    for (let pass=0; pass<3; pass++) {
-      let contact = false;
-      for (const w of walls) {
-        const x = e.x-CX-w.x, y = e.y-CY-w.y;
-        const t = clamp((x*w.dx+y*w.dy)/w.length2,0,1);
-        const dx = x-t*w.dx, dy = y-t*w.dy;
-        const d2 = dx*dx+dy*dy;
-        if (d2 >= radius*radius) continue;
-        if (w.goal && e === ball && Math.min(t,1-t)*2*mouth >= radius)
-          return scoreGoal(w.goal);
-        const d = Math.sqrt(d2);
-        const inside = t === 0 || t === 1 || w.dx*y-w.dy*x >= 0;
-        const nx = inside && d ? dx/d : -w.dy/Math.sqrt(w.length2);
-        const ny = inside && d ? dy/d : w.dx/Math.sqrt(w.length2);
-        const push = radius - (dx*nx+dy*ny) + .001;
-        e.x += nx*push;
-        e.y += ny*push;
-        contact = true;
-        const speed = -(e.vx*nx+e.vy*ny);
-        if (speed <= 0) continue;
-        wallImpact(e,speed);
-        const impulse = speed*(e===ball ? 1.86 : 1.45);
-        e.vx += nx*impulse;
-        e.vy += ny*impulse;
-      }
-      if (!contact) break;
-    }
-  }
-
-  function drawTrio() {
-    ctx.save();
-    ctx.fillStyle = "#030b18";
-    ctx.fillRect(-20,-20,W+40,H+40);
-    ctx.translate(CX,CY);
-    const path = new Path2D();
-    for (const p of outline) path.lineTo(p.x,p.y);
-    path.closePath();
-    for (const width of [148,132,104,86,60,36,16]) {
-      ctx.lineWidth = width;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = width % 4 ? "#081529" : "#112641";
-      ctx.stroke(path);
-      ctx.lineWidth = width-4;
-      ctx.strokeStyle = "#071324";
-      ctx.stroke(path);
-    }
-    ctx.save();
-    ctx.clip(path);
-    const floor = ctx.createRadialGradient(0,0,10,0,0,365);
-    floor.addColorStop(0,"#14545a");
-    floor.addColorStop(1,"#062638");
-    ctx.fillStyle = floor;
-    ctx.fill(path);
-    for (const arm of arms) {
-      ctx.save();
-      ctx.rotate(arm.angle);
-      ctx.fillStyle = "#bbffff09";
-      for (let x=74;x<reach;x+=64) ctx.fillRect(x,-halfWidth,32,halfWidth*2);
-      line(55,0,reach-73,0,"#dbffff99",1.5);
-      line(reach-73,-halfWidth,reach-73,halfWidth,"#dbffffbb",2);
-      ctx.restore();
-    }
-    circle(0,0,55,null,"#dcffffdd",2);
-    ctx.restore();
-    ctx.strokeStyle = "#bde3ff";
-    ctx.lineWidth = 4;
-    ctx.shadowColor = arenas.theme.accent;
-    ctx.shadowBlur = graphics === "low" ? 0 : 9;
-    ctx.stroke(path);
-    for (const arm of arms) {
-      const color = carColorsByFormat.boomerang[arm.slot];
-      ctx.save();
-      ctx.rotate(arm.angle);
-      ctx.translate(reach,0);
-      ctx.shadowColor = color;
-      ctx.fillStyle = color+"55";
-      ctx.fillRect(0,-mouth,16,2*mouth);
-      for (let y=-mouth;y<=mouth;y+=9) line(0,y,16,y,color,1);
-      for (let x=4;x<=16;x+=4) line(x,-mouth,x,mouth,color,1);
-      line(0,-mouth,0,mouth,color,7);
-      line(0,-mouth,0,mouth,"white",2);
-      for (const sign of [-1,1]) circle(0,sign*mouth,4,"white");
-      ctx.restore();
-      const x = arm.x*502 + (arm.slot==="orange" ? 169 : 0);
-      const y = arm.slot==="orange" ? 290 : -132;
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 20px system-ui";
-      ctx.fillText(PLAYER_ID[arm.slot]+"   "+scoreOf(arm.slot),x,y);
-      ctx.fillStyle = color;
-      ctx.fillRect(x-50,y+9,carBySlot(arm.slot).boost,4);
-    }
-    ctx.restore();
+    TrioArena.contain(e, radius, e === ball, wallImpact, scoreGoal);
   }
 
   const skins = {
@@ -5145,7 +5090,14 @@ function startBrowserGame() {
       const car = cars[i];
       drawCar(car, colors[car.slot], playerId(car.slot, format), currentSlot);
     }
-    drawBall();
+    if (trio()) {
+      ctx.save();
+      ctx.translate(ball.x, ball.y);
+      ctx.scale(1, TrioArena.sx / TrioArena.sy);
+      ctx.translate(-ball.x, -ball.y);
+      drawBall();
+      ctx.restore();
+    } else drawBall();
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       ctx.globalAlpha = p.life < 0.5 ? p.life * 2 : 1;
@@ -7074,17 +7026,17 @@ function startBrowserGame() {
       padArenaSeen = current;
       const pendingRandom = current === "random";
       const theme = arenaTheme(current);
-      const icon = pendingRandom ? "random" : theme.id;
+      const icon = pendingRandom ? "random" : theme.base || theme.id;
       setText("padArenaName", pendingRandom ? "Random Arena" : theme.name);
       $("padArenaIcon").setAttribute("href", "#pad-icon-" + icon);
     }
-    const { sequence, blue, orange, impacts } = remoteState;
+    const { sequence, blue, orange, topScore, impacts } = remoteState;
     const hit = impacts?.[slot] ?? 0;
     if (padFeedbackState?.sequence === sequence) {
-      if (blue > padFeedbackState.blue || orange > padFeedbackState.orange) vibratePad([45, 35, 65]);
+      if (blue > padFeedbackState.blue || orange > padFeedbackState.orange || topScore > padFeedbackState.topScore) vibratePad([45, 35, 65]);
       else if (hit > padFeedbackState.hit && remoteState.phase === "playing") vibratePad(23);
     }
-    padFeedbackState = { sequence, blue, orange, hit };
+    padFeedbackState = { sequence, blue, orange, topScore, hit };
   }
 
   function setupArenaSelection() {
@@ -7108,13 +7060,13 @@ function startBrowserGame() {
       refreshAudioScene();
     }
 
-    for (const theme of Object.values(ARENA_THEMES)) {
+    function addCard(theme) {
       const card = element("button", "arena-card");
       card.type = "button";
       applyArenaAccent(card, theme.id);
       const preview = element("canvas");
-      preview.width = 300;
-      preview.height = 168;
+      preview.width = trio() ? 576 : 300;
+      preview.height = trio() ? 324 : 168;
       preview.setAttribute("aria-hidden", "true");
       const title = element("strong", "", theme.name);
       const details = element("span", "arena-card-description", theme.description);
@@ -7139,13 +7091,18 @@ function startBrowserGame() {
 
     function openArena() {
       if (!["ready", "over"].includes(phase) || dialog.open) return;
+      if (!cards.has(arenas.ids[0])) {
+        cards.clear();
+        $("arenaCards").replaceChildren();
+        for (const id of arenas.ids) addCard(arenaTheme(id));
+      }
       arenaDraft = arenas.selected;
       arenaPreviewAudio = false;
       $("arenaPreviewAudio").setAttribute("aria-pressed", "false");
       $("arenaPreviewAudio").textContent = "Preview Audio";
       $("arenaPreviewSection").hidden = true;
       $("arenaShowPreview").setAttribute("aria-expanded", "false");
-      $("arenaBack").textContent = phase === "over" ? "Back to Results" : "Back to Settings";
+      $("arenaBack").textContent = phase === "over" && !trio() ? "Back to Results" : "Back to Settings";
       for (const [id, card] of cards) {
         if (card.dataset.format === carFormat(matchMode)) continue;
         arenas.preview(card.querySelector("canvas"), ARENAS[carFormat(matchMode)], id);
@@ -7203,7 +7160,7 @@ function startBrowserGame() {
     };
     $("arenaConfirm").onclick = () => {
       if (!["ready", "over"].includes(phase)) return;
-      arenas.select(arenaDraft, phase === "ready");
+      arenas.select(arenaDraft, phase === "ready" || trio());
       updateArenaLabel();
       invalidateCaches();
       closeArena();
@@ -7228,7 +7185,7 @@ function startBrowserGame() {
     $("controller").hidden = false;
     setupThumbstick();
     $("padProfile").dataset.team = slotTeam(slot);
-    for (const id of ["remoteBlue", "remoteOrange"]) {
+    for (const id of ["remoteBlue", "remoteRight", "remoteOrange"]) {
       $(id).onanimationend = () => $(id).classList.remove("score-pop");
     }
     new ResizeObserver(applyPadLayout).observe($("padDeck"));
@@ -7326,12 +7283,14 @@ function startBrowserGame() {
           overlay("TURBO ARENA", "Ready?", "Choose your match settings.", "Kick off");
         }
         if (phase === "ready") {
+          if (trio() || nextMode === "boomerang")
+            $("overlay").classList.toggle("overlay-hero", nextMode !== "boomerang");
           topScore = blue = orange = 0;
           $("overlayText").textContent = nextMode === "boomerang"
             ? "Defend your own goal. P1 left, P2 right, P3 bottom. Score in either rival goal."
             : "Hit the ball with your car. Boost past your rival. Score in the orange goal.";
         }
-        matchMode = nextMode;
+        setMatchMode(nextMode);
         if (phase === "ready") time = nextDur;
         updateModeLabels();
         resetPitch();
@@ -8187,6 +8146,8 @@ function startLanHost() {
       "index.html",
       "style.css",
       "script.js",
+      "trio-arena.js",
+      "cinematic.js",
       "vendor/qrcode.js",
       "assets/arena-hero.jpg",
     ]

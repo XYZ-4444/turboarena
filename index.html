@@ -9,6 +9,8 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080e1c'/%3E%3Cpath d='M10 38A24 24 0 0 1 54 32' stroke='%23ff7a2b' stroke-width='8' fill='none' stroke-linecap='round'/%3E%3Cpath d='M22 28h22l-1.8 6.5h-7.6L31 50h-7l3.6-15.5h-7.2L22 28Z' fill='%2349e4ff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="vendor/qrcode.js" defer></script>
+  <script src="trio-arena.js" defer></script>
+  <script src="cinematic.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 
@@ -86,6 +88,12 @@
             <span id="orangeName">ORANGE / BOT</span><strong id="orangeScore">0</strong>
           </div>
         </div>
+        <div class="trio-board" role="group" aria-label="Three-player scoreboard">
+          <div><span>P1</span><strong aria-live="polite" id="trioBlue">0</strong></div>
+          <div><span>P2</span><strong aria-live="polite" id="trioRight">0</strong></div>
+          <div><span>P3</span><strong aria-live="polite" id="trioBottom">0</strong></div>
+          <div><strong role="timer" id="trioTime">1:30</strong></div>
+        </div>
         <div class="arena">
           <canvas id="pitch" width="960" height="540" aria-label="Top-down car football arena"></canvas>
           <div id="overlay" class="overlay overlay-hero">
@@ -128,6 +136,11 @@
           </div>
         </div>
         <div class="hud">
+            <div class="trio-energy" aria-label="Boost remaining">
+              <label>P1 <meter id="energy-blue" min="0" max="100" value="100"></meter></label>
+              <label>P2 <meter id="energy-blue2" min="0" max="100" value="100"></meter></label>
+              <label>P3 <meter id="energy-orange" min="0" max="100" value="100"></meter></label>
+            </div>
             <div id="blueBoostBox" class="boostinfo">
               <div class="boost-head">
                 <span class="boost-label">
@@ -244,7 +257,7 @@
           <label for="mode">Game mode</label><select id="mode">
             <option value="bot">1 vs 1 • Computer rival</option>
             <option value="local">1 vs 1 • Local controllers</option>
-            <option value="boomerang">Boomerang · 1 vs 1 vs 1</option>
+            <option value="boomerang">1 vs 1 vs 1 · Three-player arena</option>
             <option value="bot2v2">2 vs 2 • Bot match (bigger arena)</option>
             <option value="local2v2">
               2 vs 2 • Local / phones (bigger arena)
@@ -295,7 +308,7 @@
         </section>
         <section id="gameCarCustomization" class="panel side car-customization" aria-labelledby="gameCarTitle">
           <h2 id="gameCarTitle">Car Customization</h2>
-          <p class="hint">Boomerang, 1v1 and 2v2 each save their own car colors.</p>
+          <p class="hint">1v1 and 2v2 each save their own car colors.</p>
         </section>
         <section class="panel side">
           <h2>Audio Settings</h2>
@@ -391,6 +404,7 @@
           <div class="pad-score-frame">
             <div class="pad-scoreboard" aria-label="Match scoreboard">
               <div><small>Blue</small><strong id="remoteBlue">–</strong></div>
+              <div id="padRight" hidden><small>P2</small><strong id="remoteRight">–</strong></div>
               <div class="pad-clock"><small id="padClockLabel">Time</small><strong id="remoteTime">–:––</strong></div>
               <div><small>Orange</small><strong id="remoteOrange">–</strong></div>
             </div>
