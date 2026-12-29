@@ -33,6 +33,15 @@ function readRematchId(message) {
     : null;
 }
 
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator &&
+    typeof window !== "undefined") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+      console.warn("Turbo Arena service worker registration failed", error);
+    });
+  });
+}
+
 const PERFORMANCE_POINTS = {
   goals: 100, assists: 50, saves: 50, onTarget: 20, touches: 2, ownGoals: -50,
 };
@@ -1257,7 +1266,7 @@ function startBrowserGame() {
     !phoneTicket && typeof BroadcastChannel === "function"
       ? new BroadcastChannel("turbo-arena")
       : null;
-  const keys = ["up", "down", "left", "right", "boost", "dash"],
+  const keys = ["up", "down", "left", "right", "boost", "dash", "drift"],
     blank = () => Object.fromEntries(keys.map((k) => [k, false]));
   const held = new Set(),
     pointers = new Map(),
@@ -2912,11 +2921,37 @@ function startBrowserGame() {
     orange2: blank(),
   };
   const TOUCH_PREF_KEY = "turbo-arena-touch";
+  const MOBILE_CONTROL_PREF_KEY = "turbo-arena-mobile-controls";
   let touchMode = "auto";
   try {
     const savedTouch = localStorage.getItem(TOUCH_PREF_KEY);
     if (savedTouch === "auto" || savedTouch === "on" || savedTouch === "off")
       touchMode = savedTouch;
+  } catch {}
+  const mobileControlPrefs = {
+    sensitivity: 1,
+    stickSize: 1,
+    buttonSize: 1,
+    leftHanded: false,
+    driftEnabled: false,
+    stickX: 0,
+    stickY: 0,
+    actionsX: 0,
+    actionsY: 0,
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(MOBILE_CONTROL_PREF_KEY) || "{}");
+    const clampPref = (value, min, max, fallback) =>
+      Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+    mobileControlPrefs.sensitivity = clampPref(saved.sensitivity, 0.5, 2, 1);
+    mobileControlPrefs.stickSize = clampPref(saved.stickSize, 0.7, 1.35, 1);
+    mobileControlPrefs.buttonSize = clampPref(saved.buttonSize, 0.7, 1.35, 1);
+    mobileControlPrefs.leftHanded = saved.leftHanded === true;
+    mobileControlPrefs.driftEnabled = saved.driftEnabled === true;
+    mobileControlPrefs.stickX = clampPref(saved.stickX, -240, 240, 0);
+    mobileControlPrefs.stickY = clampPref(saved.stickY, -120, 120, 0);
+    mobileControlPrefs.actionsX = clampPref(saved.actionsX, -240, 240, 0);
+    mobileControlPrefs.actionsY = clampPref(saved.actionsY, -120, 120, 0);
   } catch {}
   const coarsePointerQuery =
     typeof matchMedia === "function" ? matchMedia("(pointer: coarse)") : null;
@@ -2931,6 +2966,7 @@ function startBrowserGame() {
     boost: false,
     dash: false,
     dashTap: false,
+    drift: false,
   };
   const touchPointers = new Map();
   const touchHudCache = {
@@ -2993,16 +3029,21 @@ function startBrowserGame() {
   function syncTouchButtons() {
     let boost = false;
     let dash = false;
+    let drift = false;
     for (const control of touchPointers.values()) {
       if (control === "boost") boost = true;
       else if (control === "dash") dash = true;
+      else if (control === "drift") drift = true;
     }
     touchState.boost = boost;
     touchState.dash = dash;
+    touchState.drift = drift;
     const boostBtn = $("touchBoost");
     const dashBtn = $("touchDash");
+    const driftBtn = $("touchDrift");
     if (boostBtn) boostBtn.classList.toggle("pressed", boost);
     if (dashBtn) dashBtn.classList.toggle("pressed", dash);
+    if (driftBtn) driftBtn.classList.toggle("pressed", drift);
   }
 
   function clearTouchInput() {
@@ -3018,6 +3059,11 @@ function startBrowserGame() {
     if (!controls) return;
     const wants = wantsTouchControls();
     const show = wants && isTouchPhase() && !anyHostOverlayOpen();
+    const rotate = $("rotateSuggestion");
+    const portrait = typeof matchMedia === "function"
+      ? matchMedia("(orientation: portrait)").matches
+      : false;
+    if (rotate) rotate.hidden = !(show && portrait);
     if (touchHudCache.visible !== show) {
       touchHudCache.visible = show;
       controls.hidden = !show;
@@ -3084,11 +3130,163 @@ function startBrowserGame() {
     const stickEl = $("touchStick");
     const boostBtn = $("touchBoost");
     const dashBtn = $("touchDash");
+    const driftBtn = $("touchDrift");
     const modeSelect = $("touchMode");
+    const sensitivityInput = $("touchSensitivity");
+    const stickSizeInput = $("touchStickSize");
+    const buttonSizeInput = $("touchButtonSize");
+    const leftHandInput = $("touchLeftHand");
+    const driftEnabledInput = $("touchDriftEnabled");
+    const editLayoutBtn = $("touchEditLayout");
+    const layoutHint = $("touchLayoutHint");
+    const layoutDoneBtn = $("touchLayoutDone");
     if (!controls || !stickZone || !stickEl || !boostBtn || !dashBtn) return;
 
     controls.addEventListener("contextmenu", (e) => e.preventDefault());
     controls.addEventListener("dragstart", (e) => e.preventDefault());
+
+    const saveMobileControlPrefs = () => {
+      try {
+        localStorage.setItem(MOBILE_CONTROL_PREF_KEY, JSON.stringify(mobileControlPrefs));
+      } catch (error) {
+        console.warn("Unable to save mobile control settings", error);
+      }
+    };
+    const applyMobileControlPrefs = () => {
+      document.documentElement.style.setProperty(
+        "--touch-stick-scale",
+        String(mobileControlPrefs.stickSize),
+      );
+      document.documentElement.style.setProperty(
+        "--touch-button-scale",
+        String(mobileControlPrefs.buttonSize),
+      );
+      document.documentElement.style.setProperty("--touch-stick-x", mobileControlPrefs.stickX + "px");
+      document.documentElement.style.setProperty("--touch-stick-y", mobileControlPrefs.stickY + "px");
+      document.documentElement.style.setProperty("--touch-actions-x", mobileControlPrefs.actionsX + "px");
+      document.documentElement.style.setProperty("--touch-actions-y", mobileControlPrefs.actionsY + "px");
+      controls.classList.toggle("left-handed", mobileControlPrefs.leftHanded);
+      if (driftBtn) driftBtn.hidden = !mobileControlPrefs.driftEnabled;
+      if (sensitivityInput) sensitivityInput.value = String(mobileControlPrefs.sensitivity);
+      if (stickSizeInput) stickSizeInput.value = String(mobileControlPrefs.stickSize);
+      if (buttonSizeInput) buttonSizeInput.value = String(mobileControlPrefs.buttonSize);
+      if (leftHandInput) leftHandInput.checked = mobileControlPrefs.leftHanded;
+      if (driftEnabledInput) driftEnabledInput.checked = mobileControlPrefs.driftEnabled;
+    };
+    applyMobileControlPrefs();
+
+    const bindPrefInput = (input, key, clampMin, clampMax) => {
+      if (!input) return;
+      input.oninput = () => {
+        const value = Number(input.value);
+        mobileControlPrefs[key] = Number.isFinite(value)
+          ? Math.max(clampMin, Math.min(clampMax, value))
+          : 1;
+        applyMobileControlPrefs();
+        saveMobileControlPrefs();
+      };
+    };
+    bindPrefInput(sensitivityInput, "sensitivity", 0.5, 2);
+    bindPrefInput(stickSizeInput, "stickSize", 0.7, 1.35);
+    bindPrefInput(buttonSizeInput, "buttonSize", 0.7, 1.35);
+    if (leftHandInput) {
+      leftHandInput.onchange = () => {
+        mobileControlPrefs.leftHanded = leftHandInput.checked;
+        applyMobileControlPrefs();
+        saveMobileControlPrefs();
+      };
+    }
+    if (driftEnabledInput) {
+      driftEnabledInput.onchange = () => {
+        mobileControlPrefs.driftEnabled = driftEnabledInput.checked;
+        if (!mobileControlPrefs.driftEnabled) {
+          for (const [pointer, control] of touchPointers) {
+            if (control === "drift") touchPointers.delete(pointer);
+          }
+          touchState.drift = false;
+          syncTouchButtons();
+        }
+        applyMobileControlPrefs();
+        saveMobileControlPrefs();
+      };
+    }
+    let layoutDrag = null;
+    const startLayoutDrag = (event, target) => {
+      if (!document.body.classList.contains("touch-layout-edit")) return false;
+      event.preventDefault();
+      event.stopPropagation();
+      layoutDrag = {
+        target,
+        pointer: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: target === "stick" ? mobileControlPrefs.stickX : mobileControlPrefs.actionsX,
+        y: target === "stick" ? mobileControlPrefs.stickY : mobileControlPrefs.actionsY,
+      };
+      try {
+        (event.currentTarget || controls).setPointerCapture(event.pointerId);
+      } catch {}
+      return true;
+    };
+    const dragLayout = (event) => {
+      if (!layoutDrag || layoutDrag.pointer !== event.pointerId) return;
+      event.preventDefault();
+      const x = Math.max(-240, Math.min(240, layoutDrag.x + event.clientX - layoutDrag.startX));
+      const y = Math.max(-120, Math.min(120, layoutDrag.y + event.clientY - layoutDrag.startY));
+      if (layoutDrag.target === "stick") {
+        mobileControlPrefs.stickX = x;
+        mobileControlPrefs.stickY = y;
+      } else {
+        mobileControlPrefs.actionsX = x;
+        mobileControlPrefs.actionsY = y;
+      }
+      applyMobileControlPrefs();
+    };
+    const stopLayoutDrag = (event) => {
+      if (!layoutDrag || layoutDrag.pointer !== event.pointerId) return;
+      layoutDrag = null;
+      saveMobileControlPrefs();
+    };
+    const actions = controls.querySelector(".touch-actions");
+    stickZone.addEventListener("pointerdown", (event) => {
+      if (startLayoutDrag(event, "stick")) return;
+      if (touchState.stickPointer !== null) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      touchState.rect = stickEl.getBoundingClientRect();
+      touchState.stickPointer = event.pointerId;
+      try {
+        stickZone.setPointerCapture(event.pointerId);
+      } catch {}
+      updateStickFromPointer(event);
+    });
+    actions?.addEventListener("pointerdown", (event) => {
+      startLayoutDrag(event, "actions");
+    });
+    for (const type of ["pointermove", "pointerup", "pointercancel", "lostpointercapture"]) {
+      window.addEventListener(type, type === "pointermove" ? dragLayout : stopLayoutDrag);
+    }
+    if (editLayoutBtn) {
+      editLayoutBtn.onclick = () => {
+        const drawer = $("settingsDrawer");
+        if (drawer) {
+          drawer.classList.remove("open");
+          drawer.setAttribute("aria-hidden", "true");
+          drawer.inert = true;
+        }
+        document.body.classList.add("touch-layout-edit");
+        if (layoutHint) layoutHint.hidden = false;
+        syncTouchControlsVisibility();
+      };
+    }
+    if (layoutDoneBtn) {
+      layoutDoneBtn.onclick = () => {
+        document.body.classList.remove("touch-layout-edit");
+        if (layoutHint) layoutHint.hidden = true;
+        saveMobileControlPrefs();
+        syncTouchControlsVisibility();
+      };
+    }
 
     function updateStickFromPointer(event) {
       const rect = touchState.rect;
@@ -3101,22 +3299,11 @@ function startBrowserGame() {
       const visualScale = radius / Math.max(1, mag);
       const clampedMag = Math.min(1, (mag - deadZone) / (1 - deadZone));
       const gain = mag > deadZone ? clampedMag / mag : 0;
-      touchState.x = Math.round(dx * gain * 100) / 100;
-      touchState.y = Math.round(dy * gain * 100) / 100;
+      const sensitivity = mobileControlPrefs.sensitivity;
+      touchState.x = Math.round(Math.max(-1, Math.min(1, dx * gain * sensitivity)) * 100) / 100;
+      touchState.y = Math.round(Math.max(-1, Math.min(1, dy * gain * sensitivity)) * 100) / 100;
       paintTouchStick(dx * visualScale, dy * visualScale);
     }
-
-    stickZone.addEventListener("pointerdown", (event) => {
-      if (touchState.stickPointer !== null) return;
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      event.preventDefault();
-      touchState.rect = stickEl.getBoundingClientRect();
-      touchState.stickPointer = event.pointerId;
-      try {
-        stickZone.setPointerCapture(event.pointerId);
-      } catch {}
-      updateStickFromPointer(event);
-    });
 
     stickZone.addEventListener("pointermove", (event) => {
       if (touchState.stickPointer !== event.pointerId) return;
@@ -3134,6 +3321,12 @@ function startBrowserGame() {
 
     function bindTouchButton(btn, control) {
       btn.addEventListener("pointerdown", (event) => {
+        if (document.body.classList.contains("touch-layout-edit")) {
+          event.preventDefault();
+          event.stopPropagation();
+          startLayoutDrag(event, "actions");
+          return;
+        }
         if (event.pointerType === "mouse" && event.button !== 0) return;
         event.preventDefault();
         try {
@@ -3163,6 +3356,7 @@ function startBrowserGame() {
 
     bindTouchButton(boostBtn, "boost");
     bindTouchButton(dashBtn, "dash");
+    if (driftBtn) bindTouchButton(driftBtn, "drift");
 
     if (modeSelect) {
       modeSelect.value = touchMode;
@@ -3185,7 +3379,9 @@ function startBrowserGame() {
       if (touchState.stickPointer !== null) {
         touchState.rect = stickEl.getBoundingClientRect();
       }
+      syncTouchControlsVisibility();
     });
+    window.addEventListener("orientationchange", syncTouchControlsVisibility);
     document.addEventListener(
       "pointerdown",
       (event) => {
@@ -3245,6 +3441,7 @@ function startBrowserGame() {
     if (!isPad && team === "blue" && touchHudCache.visible) {
       if (touchState.boost) input.boost = true;
       if (touchState.dash) input.dash = true;
+      if (touchState.drift) input.drift = true;
       if (touchState.dashTap) {
         input.dashTap = true;
         touchState.dashTap = false;
@@ -3439,10 +3636,27 @@ function startBrowserGame() {
     medium: { glow: false, maxParticles: 150, maxTrail: 14, burstScale: 0.75 },
     high: { glow: true, maxParticles: 280, maxTrail: 24, burstScale: 1 },
   };
-  let graphics = "medium";
+  const preferredGraphics = () => {
+    const memory = Number(navigator.deviceMemory || 8);
+    const cores = Number(navigator.hardwareConcurrency || 8);
+    if (memory <= 4 || cores <= 4) return "low";
+    if (memory <= 6 || cores <= 6) return "medium";
+    return "high";
+  };
+  let autoGraphics = true;
+  let graphics = preferredGraphics();
   try {
     const savedGfx = localStorage.getItem("turbo-arena-graphics");
-    if (savedGfx && GFX_PRESETS[savedGfx]) graphics = savedGfx;
+    if (savedGfx === "auto") {
+      autoGraphics = true;
+      graphics = preferredGraphics();
+    } else if (savedGfx && GFX_PRESETS[savedGfx]) {
+      autoGraphics = false;
+      graphics = savedGfx;
+    } else if (!savedGfx) {
+      autoGraphics = true;
+      graphics = preferredGraphics();
+    }
   } catch {}
   let bgCanvas = null;
   let bgCacheKey = "";
@@ -4480,7 +4694,7 @@ function startBrowserGame() {
       sy = fx;
     let forward = c.vx * fx + c.vy * fy;
     // Tighter lateral grip reduces sloppy drift delay on quick direction changes.
-    const side = (c.vx * sx + c.vy * sy) * Math.exp(-11 * dt);
+    const side = (c.vx * sx + c.vy * sy) * Math.exp((input.drift ? -2.5 : -11) * dt);
     const wasBoosting = c.boosting;
     const canBoost = wasBoosting
       ? c.boost > 0.1
@@ -5298,6 +5512,7 @@ function startBrowserGame() {
   }
   const FIXED_DT = 1 / 120;
   let accumulator = 0;
+  let autoGraphicsLastAdjust = 0;
   function frame(now) {
     if (!lastFrame) lastFrame = now;
     const rawMs = now - lastFrame;
@@ -5310,6 +5525,19 @@ function startBrowserGame() {
       perf.fps = (perf.fpsFrames * 1000) / (now - perf.fpsStart);
       perf.fpsFrames = 0;
       perf.fpsStart = now;
+    }
+    if (autoGraphics && now - autoGraphicsLastAdjust >= 6000) {
+      const preferred = preferredGraphics();
+      let target = preferred;
+      if (perf.fps < 45) target = "low";
+      else if (perf.fps < 52) target = preferred === "low" ? "low" : "medium";
+      else if (perf.fps >= 58 && preferred === "high") target = "high";
+      if (target !== graphics) {
+        graphics = target;
+        invalidateCaches();
+        sendState(true);
+      }
+      autoGraphicsLastAdjust = now;
     }
     if (phase !== "paused") {
       accumulator += dt;
@@ -7485,10 +7713,19 @@ function startBrowserGame() {
       }
       sendState(true);
     };
-    $("graphics").value = graphics;
+    $("graphics").value = autoGraphics ? "auto" : graphics;
     $("graphics").onchange = () => {
       const next = $("graphics").value;
-      if (GFX_PRESETS[next]) {
+      if (next === "auto") {
+        autoGraphics = true;
+        graphics = preferredGraphics();
+        try {
+          localStorage.setItem("turbo-arena-graphics", "auto");
+        } catch {}
+        invalidateCaches();
+        sendState(true);
+      } else if (GFX_PRESETS[next]) {
+        autoGraphics = false;
         graphics = next;
         try {
           localStorage.setItem("turbo-arena-graphics", graphics);
@@ -8308,8 +8545,13 @@ function startLanHost() {
       "index.html",
       "style.css",
       "script.js",
+      "service-worker.js",
+      "manifest.webmanifest",
       "vendor/qrcode.js",
       "assets/arena-hero.jpg",
+      "assets/icon-180.png",
+      "assets/icon-192.png",
+      "assets/icon-512.png",
     ]
       .filter((name) => fs.existsSync(path.join(__dirname, name)))
       .map((name) => [
@@ -8321,6 +8563,7 @@ function startLanHost() {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
     ".png": "image/png",
     ".jpg": "image/jpeg",
   };

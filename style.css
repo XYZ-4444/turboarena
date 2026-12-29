@@ -23,6 +23,45 @@ body {
   color: var(--ink);
   min-height: 100vh;
 }
+
+.rotate-suggestion {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: max(24px, env(safe-area-inset-top)) 24px
+    max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 40%, #12314a, #050c16 72%);
+  color: #effbff;
+  text-align: center;
+}
+.rotate-suggestion strong {
+  font-size: clamp(22px, 7vw, 34px);
+}
+.rotate-suggestion span {
+  color: #9bb4ca;
+  font-size: 14px;
+}
+.rotate-device {
+  font-size: 64px;
+  color: var(--cyan);
+  animation: rotate-phone 1.8s ease-in-out infinite;
+}
+@keyframes rotate-phone {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 100% { transform: rotate(90deg); }
+}
+@media (orientation: portrait) and (max-width: 620px) {
+  body.touch-playing .rotate-suggestion[hidden] {
+    display: grid;
+  }
+  body.touch-playing .rotate-suggestion {
+    display: grid;
+  }
+}
 button,
 select {
   font: inherit;
@@ -494,6 +533,105 @@ canvas {
   .boostinfo.is-recharging .track i,
   .boostinfo.is-low .boost-tag {
     animation: none;
+  }
+}
+
+@media (max-width: 620px) {
+  body {
+    overflow-x: hidden;
+  }
+  main#game {
+    padding: 6px;
+  }
+  .hero {
+    display: none;
+  }
+  .top {
+    padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  }
+  .layout {
+    gap: 8px;
+  }
+  .gamepanel,
+  .panel {
+    border-radius: 12px;
+  }
+  .scoreboard {
+    padding: 8px 6px;
+    gap: 5px;
+  }
+  .team span {
+    font-size: 9px;
+  }
+  .team strong {
+    font-size: 24px;
+  }
+  .clock strong {
+    font-size: 22px;
+  }
+  .hud {
+    grid-template-columns: 1fr 1fr;
+    padding: 8px;
+    gap: 8px;
+  }
+  .matchactions {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .boostinfo {
+    padding: 6px 8px;
+  }
+  .settings-drawer {
+    width: min(94vw, 420px);
+    padding: 12px;
+  }
+  .side {
+    padding: 12px;
+  }
+  .side label,
+  .side select,
+  .side > button {
+    font-size: 14px;
+  }
+  button,
+  .side button,
+  .tour-nav button,
+  .results-actions button,
+  .tour-footer-actions button {
+    min-height: 44px;
+  }
+  .overlaycard {
+    padding: 14px;
+  }
+  .overlay-actions {
+    flex-direction: column;
+  }
+  .overlay-actions button {
+    width: 100%;
+  }
+  .match-dialog {
+    width: calc(100% - 12px);
+    max-height: calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .results-shell,
+  .tour-shell {
+    padding: 12px;
+  }
+  .arena-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tour-hub-grid,
+  .tour-config-grid,
+  .tour-final-stage {
+    grid-template-columns: 1fr;
+  }
+  .tour-footer-actions,
+  .results-actions {
+    flex-wrap: wrap;
+  }
+  .tour-footer-actions button,
+  .results-actions button {
+    flex: 1 1 145px;
   }
 }
 .matchactions {
@@ -3473,6 +3611,12 @@ body.touch-playing #pitch {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+.touch-controls.left-handed {
+  flex-direction: row-reverse;
+}
+.touch-controls.left-handed .touch-actions {
+  flex-direction: row-reverse;
+}
 .touch-controls * {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
@@ -3485,6 +3629,7 @@ body.touch-playing #pitch {
   margin: -10px;
   touch-action: none;
   cursor: pointer;
+  transform: translate(var(--touch-stick-x, 0), var(--touch-stick-y, 0));
 }
 .touch-stick {
   position: relative;
@@ -3505,6 +3650,7 @@ body.touch-playing #pitch {
     0 0 16px rgba(0, 191, 255, 0.22);
   pointer-events: none;
   touch-action: none;
+  transform: scale(var(--touch-stick-scale, 1));
 }
 .touch-stick::before {
   content: "";
@@ -3593,6 +3739,7 @@ body.touch-playing #pitch {
   gap: clamp(10px, 3vw, 18px);
   flex: none;
   touch-action: none;
+  transform: translate(var(--touch-actions-x, 0), var(--touch-actions-y, 0));
 }
 .touch-btn {
   --btn-light: var(--cyan);
@@ -3614,6 +3761,7 @@ body.touch-playing #pitch {
     0 6px 18px rgba(0, 0, 0, 0.55);
   touch-action: none;
   cursor: pointer;
+  transform: scale(var(--touch-button-scale, 1));
 }
 .touch-btn:hover:not(:disabled) {
   border-color: var(--btn-ring);
@@ -3672,6 +3820,42 @@ body.touch-playing #pitch {
   --btn-glass: #521f07;
   width: clamp(76px, 21vw, 90px);
   color: #fff4df;
+}
+.touch-btn.touch-drift {
+  --btn-light: #c78cff;
+  --btn-ring: #dcb2ff;
+  --btn-glow: rgba(170, 85, 255, 0.48);
+  --btn-core: #170829;
+  --btn-glass: #3b1664;
+  width: clamp(66px, 18vw, 78px);
+  color: #f7eaff;
+}
+.touch-layout-hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  padding: 10px 12px;
+  border: 1px solid #49e4ff88;
+  border-radius: 12px;
+  background: #071321e8;
+  color: #effbff;
+}
+.touch-layout-hint button {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.touch-layout-hint[hidden] {
+  display: none;
+}
+body.touch-layout-edit .touch-stick-zone,
+body.touch-layout-edit .touch-actions {
+  outline: 2px dashed #49e4ff88;
+  outline-offset: 8px;
 }
 .touch-btn.touch-dash svg {
   width: 26px;
