@@ -1896,6 +1896,7 @@ function startBrowserGame() {
     held.clear();
     pointers.clear();
     if (isPad) resetStick();
+    else clearTouchInput();
     inputChanged();
   }
 
@@ -2970,6 +2971,295 @@ function startBrowserGame() {
     orange: blank(),
     orange2: blank(),
   };
+  const TOUCH_PREF_KEY = "turbo-arena-touch";
+  let touchMode = "auto";
+  try {
+    const savedTouch = localStorage.getItem(TOUCH_PREF_KEY);
+    if (savedTouch === "auto" || savedTouch === "on" || savedTouch === "off")
+      touchMode = savedTouch;
+  } catch {}
+  const coarsePointerQuery =
+    typeof matchMedia === "function" ? matchMedia("(pointer: coarse)") : null;
+  const hoverNoneQuery =
+    typeof matchMedia === "function" ? matchMedia("(hover: none)") : null;
+  let seenTouchInput = false;
+  const touchState = {
+    stickPointer: null,
+    rect: null,
+    x: 0,
+    y: 0,
+    boost: false,
+    dash: false,
+    dashTap: false,
+  };
+  const touchPointers = new Map();
+  const touchHudCache = {
+    visible: false,
+    boostPct: -1,
+    boosting: null,
+    depleted: null,
+    chargePct: -1,
+    cooling: null,
+    hint: "",
+  };
+
+  function wantsTouchControls() {
+    if (isPad) return false;
+    if (touchMode === "on") return true;
+    if (touchMode === "off") return false;
+    const isTouchDevice =
+      seenTouchInput ||
+      !!coarsePointerQuery?.matches ||
+      !!hoverNoneQuery?.matches;
+    return isTouchDevice && !live("blue");
+  }
+
+  function isTouchPhase() {
+    return phase === "playing" || phase === "countdown" || phase === "goal";
+  }
+
+  function anyHostOverlayOpen() {
+    return !!(
+      $("resultsDialog")?.open ||
+      $("historyDialog")?.open ||
+      $("arenaDialog")?.open ||
+      $("tournamentDialog")?.open ||
+      $("settingsDrawer")?.classList.contains("open")
+    );
+  }
+
+  function paintTouchStick(x, y) {
+    const knob = $("touchStickKnob");
+    const stickEl = $("touchStick");
+    if (!knob || !stickEl) return;
+    knob.style.transform = "translate(" + x + "px, " + y + "px)";
+    stickEl.classList.toggle("active", touchState.stickPointer !== null);
+    const horizontal =
+      touchState.x < -0.18 ? "left" : touchState.x > 0.18 ? "right" : "";
+    const vertical =
+      touchState.y < -0.18 ? "up" : touchState.y > 0.18 ? "down" : "";
+    const dir = (horizontal + " " + vertical).trim();
+    if (stickEl.dataset.direction !== dir) stickEl.dataset.direction = dir;
+  }
+
+  function resetTouchStick() {
+    touchState.stickPointer = null;
+    touchState.rect = null;
+    touchState.x = 0;
+    touchState.y = 0;
+    paintTouchStick(0, 0);
+  }
+
+  function syncTouchButtons() {
+    let boost = false;
+    let dash = false;
+    for (const control of touchPointers.values()) {
+      if (control === "boost") boost = true;
+      else if (control === "dash") dash = true;
+    }
+    touchState.boost = boost;
+    touchState.dash = dash;
+    const boostBtn = $("touchBoost");
+    const dashBtn = $("touchDash");
+    if (boostBtn) boostBtn.classList.toggle("pressed", boost);
+    if (dashBtn) dashBtn.classList.toggle("pressed", dash);
+  }
+
+  function clearTouchInput() {
+    resetTouchStick();
+    touchPointers.clear();
+    touchState.dashTap = false;
+    syncTouchButtons();
+  }
+
+  function syncTouchControlsVisibility() {
+    if (isPad) return;
+    const controls = $("touchControls");
+    if (!controls) return;
+    const wants = wantsTouchControls();
+    const show = wants && isTouchPhase() && !anyHostOverlayOpen();
+    if (touchHudCache.visible !== show) {
+      touchHudCache.visible = show;
+      controls.hidden = !show;
+      document.body.classList.toggle("touch-playing", show);
+      if (!show) clearTouchInput();
+      else {
+        touchHudCache.boostPct = -1;
+        touchHudCache.chargePct = -1;
+      }
+    }
+    const hintText = wants
+      ? "Tap Kick off and play with on-screen touch controls"
+      : "Scan Phone QR or use WASD + Space + Shift";
+    if (touchHudCache.hint !== hintText) {
+      touchHudCache.hint = hintText;
+      setText("overlayControlHint", hintText);
+    }
+  }
+
+  function updateTouchVisuals() {
+    if (!touchHudCache.visible || isPad) return;
+    const car = carBySlot("blue");
+    const boostBtn = $("touchBoost");
+    const dashBtn = $("touchDash");
+    if (boostBtn) {
+      const energy = car ? car.boost : BOOST_CONFIG.maxEnergy;
+      const pct = Math.max(0, Math.min(100, Math.round(energy)));
+      const boosting = !!car?.boosting;
+      const depleted = !boosting && energy < BOOST_CONFIG.minActivateEnergy;
+      if (touchHudCache.boostPct !== pct) {
+        touchHudCache.boostPct = pct;
+        boostBtn.style.setProperty("--ring-pct", pct + "%");
+      }
+      if (touchHudCache.boosting !== boosting) {
+        touchHudCache.boosting = boosting;
+        boostBtn.classList.toggle("boosting", boosting);
+      }
+      if (touchHudCache.depleted !== depleted) {
+        touchHudCache.depleted = depleted;
+        boostBtn.classList.toggle("depleted", depleted);
+      }
+    }
+    if (dashBtn) {
+      const cool = car ? car.cool : 0;
+      const cooling = cool > 0.01;
+      const chargePct = cooling
+        ? Math.max(0, Math.min(100, Math.round(100 * (1 - cool / DASH_COOLDOWN))))
+        : 100;
+      if (touchHudCache.chargePct !== chargePct) {
+        touchHudCache.chargePct = chargePct;
+        dashBtn.style.setProperty("--ring-pct", chargePct + "%");
+      }
+      if (touchHudCache.cooling !== cooling) {
+        touchHudCache.cooling = cooling;
+        dashBtn.classList.toggle("cooling", cooling);
+      }
+    }
+  }
+
+  function setupOnScreenTouchControls() {
+    if (isPad) return;
+    const controls = $("touchControls");
+    const stickZone = $("touchStickZone");
+    const stickEl = $("touchStick");
+    const boostBtn = $("touchBoost");
+    const dashBtn = $("touchDash");
+    const modeSelect = $("touchMode");
+    if (!controls || !stickZone || !stickEl || !boostBtn || !dashBtn) return;
+
+    controls.addEventListener("contextmenu", (e) => e.preventDefault());
+    controls.addEventListener("dragstart", (e) => e.preventDefault());
+
+    function updateStickFromPointer(event) {
+      const rect = touchState.rect;
+      if (!rect || !rect.width) return;
+      const radius = rect.width * 0.34;
+      const dx = (event.clientX - rect.left - rect.width / 2) / radius;
+      const dy = (event.clientY - rect.top - rect.height / 2) / radius;
+      const mag = Math.hypot(dx, dy);
+      const deadZone = 0.12;
+      const visualScale = radius / Math.max(1, mag);
+      const clampedMag = Math.min(1, (mag - deadZone) / (1 - deadZone));
+      const gain = mag > deadZone ? clampedMag / mag : 0;
+      touchState.x = Math.round(dx * gain * 100) / 100;
+      touchState.y = Math.round(dy * gain * 100) / 100;
+      paintTouchStick(dx * visualScale, dy * visualScale);
+    }
+
+    stickZone.addEventListener("pointerdown", (event) => {
+      if (touchState.stickPointer !== null) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      touchState.rect = stickEl.getBoundingClientRect();
+      touchState.stickPointer = event.pointerId;
+      try {
+        stickZone.setPointerCapture(event.pointerId);
+      } catch {}
+      updateStickFromPointer(event);
+    });
+
+    stickZone.addEventListener("pointermove", (event) => {
+      if (touchState.stickPointer !== event.pointerId) return;
+      event.preventDefault();
+      updateStickFromPointer(event);
+    });
+
+    const releaseStick = (event) => {
+      if (touchState.stickPointer !== event.pointerId) return;
+      resetTouchStick();
+    };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      stickZone.addEventListener(type, releaseStick);
+    }
+
+    function bindTouchButton(btn, control) {
+      btn.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        try {
+          btn.setPointerCapture(event.pointerId);
+        } catch {}
+        const wasDash = touchState.dash;
+        touchPointers.set(event.pointerId, control);
+        syncTouchButtons();
+        if (control === "dash" && !wasDash) {
+          if (phase === "playing") touchState.dashTap = true;
+          try {
+            navigator.vibrate?.(10);
+          } catch {}
+        } else if (control === "boost") {
+          try {
+            navigator.vibrate?.(6);
+          } catch {}
+        }
+      });
+      const release = (event) => {
+        if (touchPointers.delete(event.pointerId)) syncTouchButtons();
+      };
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        btn.addEventListener(type, release);
+      }
+    }
+
+    bindTouchButton(boostBtn, "boost");
+    bindTouchButton(dashBtn, "dash");
+
+    if (modeSelect) {
+      modeSelect.value = touchMode;
+      modeSelect.onchange = () => {
+        const next = modeSelect.value;
+        if (next === "auto" || next === "on" || next === "off") {
+          touchMode = next;
+          try {
+            localStorage.setItem(TOUCH_PREF_KEY, touchMode);
+          } catch {}
+          syncTouchControlsVisibility();
+        }
+      };
+    }
+
+    const onMediaChange = () => syncTouchControlsVisibility();
+    coarsePointerQuery?.addEventListener?.("change", onMediaChange);
+    hoverNoneQuery?.addEventListener?.("change", onMediaChange);
+    window.addEventListener("resize", () => {
+      if (touchState.stickPointer !== null) {
+        touchState.rect = stickEl.getBoundingClientRect();
+      }
+    });
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (!seenTouchInput && event.pointerType === "touch") {
+          seenTouchInput = true;
+          syncTouchControlsVisibility();
+        }
+      },
+      { passive: true },
+    );
+
+    syncTouchControlsVisibility();
+  }
+
   function getInput(team) {
     const kb = keyboard(team);
     const input = _inBuf[team] || (_inBuf[team] = blank());
@@ -3010,6 +3300,18 @@ function startBrowserGame() {
         input.stickX = peer.input.stickX;
         input.stickY = peer.input.stickY;
         newestStick = peer.inputAt;
+      }
+    }
+    if (!isPad && team === "blue" && touchHudCache.visible) {
+      if (touchState.boost) input.boost = true;
+      if (touchState.dash) input.dash = true;
+      if (touchState.dashTap) {
+        input.dashTap = true;
+        touchState.dashTap = false;
+      }
+      if ((touchState.x || touchState.y) && newestStick === 0) {
+        input.stickX = touchState.x;
+        input.stickY = touchState.y;
       }
     }
     return input;
@@ -3630,6 +3932,16 @@ function startBrowserGame() {
     $("pause").textContent = "Pause";
     lockSetup(true);
     kickoff();
+    syncTouchControlsVisibility();
+    if (
+      wantsTouchControls() &&
+      !isFullscreenActive() &&
+      window.innerWidth <= 900
+    ) {
+      try {
+        arenaPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch {}
+    }
     if (isRematch && !activeTournamentMatch) audioManager.say("Let's go again! Three!", 4);
     else if (activeTournamentMatch?.isFinal) audioManager.say("Championship final! Three!", 5);
     hud();
@@ -3654,6 +3966,7 @@ function startBrowserGame() {
       $("pause").textContent = "Resume";
     }
     refreshAudioScene();
+    syncTouchControlsVisibility();
     hud();
     sendState(true);
   }
@@ -5151,6 +5464,8 @@ function startBrowserGame() {
     const reduced = arenas.reduced;
     arenas.sample(now, perf.frameMs, phase === "playing" && !document.hidden);
     if (reduced !== arenas.reduced) invalidateCaches();
+    syncTouchControlsVisibility();
+    updateTouchVisuals();
     draw();
     if (now - lastSoundTick >= 48) {
       lastSoundTick = now;
@@ -7360,6 +7675,7 @@ function startBrowserGame() {
     setupHostResults();
     setupArenaSelection();
     setupTournamentMode();
+    setupOnScreenTouchControls();
     requestAnimationFrame(frame);
   }
   let syncQrLayout = null;

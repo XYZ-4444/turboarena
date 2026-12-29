@@ -119,7 +119,7 @@
                   <span>Tournament Mode</span>
                 </button>
               </div>
-              <small>Scan Phone QR or use WASD + Space + Shift</small>
+              <small id="overlayControlHint">Scan Phone QR or use WASD + Space + Shift</small>
             </div>
           </div>
           <div id="announcement" class="announcement" hidden></div>
@@ -192,6 +192,35 @@
                   </span>
                 </div>
                 <div class="track"><i id="orangeBar"></i></div>
+              </div>
+            </div>
+            <div id="touchControls" class="touch-controls" aria-label="On-screen touch controls" hidden>
+              <div id="touchStickZone" class="touch-stick-zone">
+                <div id="touchStick" class="touch-stick" role="group" aria-label="Move car">
+                  <i class="touch-arrow touch-up" aria-hidden="true"></i>
+                  <i class="touch-arrow touch-right" aria-hidden="true"></i>
+                  <i class="touch-arrow touch-down" aria-hidden="true"></i>
+                  <i class="touch-arrow touch-left" aria-hidden="true"></i>
+                  <span id="touchStickKnob" class="touch-stick-knob" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="touch-actions">
+                <button id="touchBoost" class="touch-btn touch-boost" type="button" aria-label="Hold to boost">
+                  <span class="touch-btn-face">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="currentColor" d="M15.5 1 3 14h7l-2 9L21 9h-7z" />
+                    </svg>
+                    <b>BOOST</b>
+                  </span>
+                </button>
+                <button id="touchDash" class="touch-btn touch-dash" type="button" aria-label="Tap to dash">
+                  <span class="touch-btn-face">
+                    <svg viewBox="0 0 32 24" aria-hidden="true">
+                      <path fill="currentColor" d="M1 2h7l8 10-8 10H1l8-10zm12 0h7l8 10-8 10h-7l8-10z" />
+                    </svg>
+                    <b>DASH</b>
+                  </span>
+                </button>
               </div>
             </div>
             <details id="liveStats" class="live-stats">
@@ -326,6 +355,12 @@
             Local orange keyboard: arrows, Enter (boost), / (dash). Drive over
             glowing boost pads to refill boost.
           </p>
+          <label for="touchMode">On-screen touch controls</label>
+          <select id="touchMode">
+            <option value="auto" selected>Auto (mobile / tablet)</option>
+            <option value="on">Always on</option>
+            <option value="off">Off</option>
+          </select>
         </section>
         <section class="panel side">
           <p class="eyebrow">04 / LOCAL RECORD</p>

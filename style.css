@@ -572,8 +572,9 @@ aside.settings-drawer.open {
 .gamepanel:fullscreen,
 .gamepanel:-webkit-full-screen,
 .gamepanel.is-fullscreen {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   width: 100vw;
   height: 100dvh;
   border: none;
@@ -586,16 +587,24 @@ aside.settings-drawer.open {
   inset: 0;
   z-index: 80;
 }
+.gamepanel:fullscreen .champ-final-banner,
+.gamepanel:-webkit-full-screen .champ-final-banner,
+.gamepanel.is-fullscreen .champ-final-banner {
+  grid-row: 1;
+  grid-column: 1;
+}
 .gamepanel:fullscreen .scoreboard,
 .gamepanel:-webkit-full-screen .scoreboard,
 .gamepanel.is-fullscreen .scoreboard {
-  flex: none;
+  grid-row: 2;
+  grid-column: 1;
   padding: 8px 18px;
 }
 .gamepanel:fullscreen .arena,
 .gamepanel:-webkit-full-screen .arena,
 .gamepanel.is-fullscreen .arena {
-  flex: 1;
+  grid-row: 3;
+  grid-column: 1;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -612,8 +621,9 @@ aside.settings-drawer.open {
 .gamepanel:fullscreen .hud,
 .gamepanel:-webkit-full-screen .hud,
 .gamepanel.is-fullscreen .hud {
-  flex: none;
-  padding: 10px 18px;
+  grid-row: 4;
+  grid-column: 1;
+  padding: 8px 16px;
 }
 .side {
   padding: 16px;
@@ -3439,6 +3449,7 @@ canvas.result-car {
   font: bold clamp(15px, 2vw, 30px) system-ui;
 }
 
+<<<<<<< HEAD
 /* Three-player match HUD. The score strip sits outside the playable canvas. */
 .trio-board, .trio-energy,
 .gamepanel.is-trio :is(.scoreboard, .boostinfo) {
@@ -3537,4 +3548,399 @@ canvas.result-car {
   bottom: auto;
   font-size: clamp(10px, 1.25vw, 15px);
   padding: .25em .65em;
+=======
+/* On-screen direct mobile touch controls (portrait deck + floating landscape overlay) */
+body.touch-playing #pitch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #071321, #040b15);
+  border-top: 1px solid #1f3954;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-controls * {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-stick-zone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  margin: -10px;
+  touch-action: none;
+  cursor: pointer;
+}
+.touch-stick {
+  position: relative;
+  width: clamp(112px, 31vw, 138px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid rgba(73, 228, 255, 0.7);
+  background: radial-gradient(
+    circle,
+    rgba(6, 20, 34, 0.72) 0 36%,
+    rgba(16, 62, 84, 0.45) 37% 41%,
+    rgba(4, 18, 30, 0.68) 42% 100%
+  );
+  box-shadow:
+    inset 0 0 18px rgba(0, 191, 255, 0.22),
+    0 0 16px rgba(0, 191, 255, 0.22);
+  pointer-events: none;
+  touch-action: none;
+}
+.touch-stick::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -18deg,
+    rgba(128, 248, 255, 0.85) 0 36deg,
+    transparent 37deg 90deg
+  );
+  mask-image: radial-gradient(circle, transparent 67%, #000 68%);
+  pointer-events: none;
+}
+.touch-stick.active {
+  border-color: var(--cyan);
+  box-shadow:
+    inset 0 0 22px rgba(73, 228, 255, 0.35),
+    0 0 22px rgba(73, 228, 255, 0.38);
+}
+.touch-stick-knob {
+  position: relative;
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #b8fbff;
+  background: radial-gradient(
+    circle at 38% 32%,
+    #efffff 0%,
+    #53dfff 36%,
+    #0e799e 78%,
+    #07273b 100%
+  );
+  box-shadow:
+    inset 0 0 10px rgba(255, 255, 255, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.65),
+    0 0 14px rgba(73, 228, 255, 0.45);
+  transition: transform 0.12s ease-out;
+  z-index: 1;
+}
+.touch-stick.active .touch-stick-knob {
+  transition: none;
+  filter: brightness(1.12);
+}
+.touch-arrow {
+  position: absolute;
+  width: 12px;
+  height: 9px;
+  color: rgba(215, 249, 255, 0.72);
+  transition:
+    color 0.08s ease,
+    transform 0.08s ease;
+}
+.touch-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.touch-up {
+  top: 10%;
+}
+.touch-down {
+  bottom: 10%;
+  transform: rotate(180deg);
+}
+.touch-left {
+  left: 9%;
+  transform: rotate(-90deg);
+}
+.touch-right {
+  right: 9%;
+  transform: rotate(90deg);
+}
+.touch-stick[data-direction~="up"] .touch-up,
+.touch-stick[data-direction~="down"] .touch-down,
+.touch-stick[data-direction~="left"] .touch-left,
+.touch-stick[data-direction~="right"] .touch-right {
+  color: var(--cyan);
+  filter: drop-shadow(0 0 6px var(--cyan));
+}
+.touch-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(10px, 3vw, 18px);
+  flex: none;
+  touch-action: none;
+}
+.touch-btn {
+  --btn-light: var(--cyan);
+  --btn-ring: #90f6ff;
+  --btn-glow: rgba(0, 191, 255, 0.45);
+  --btn-core: #04131f;
+  --btn-glass: #062b42;
+  --ring-pct: 100%;
+  position: relative;
+  width: clamp(66px, 18vw, 78px);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(144, 246, 255, 0.35);
+  background: rgba(3, 12, 22, 0.72);
+  color: #effbff;
+  box-shadow:
+    inset 0 0 12px var(--btn-glow),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  cursor: pointer;
+}
+.touch-btn:hover:not(:disabled) {
+  border-color: var(--btn-ring);
+  background: rgba(3, 12, 22, 0.72);
+}
+.touch-btn::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--btn-ring) var(--ring-pct),
+    rgba(255, 255, 255, 0.1) 0
+  );
+  mask-image: radial-gradient(circle, transparent 64%, #000 66%);
+  pointer-events: none;
+}
+.touch-btn-face {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 2px solid var(--btn-light);
+  background: radial-gradient(
+    ellipse at 55% 80%,
+    var(--btn-core) 10%,
+    var(--btn-glass) 70%,
+    var(--btn-light) 130%
+  );
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+  transition:
+    transform 0.08s ease-out,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+.touch-btn svg {
+  width: 22px;
+  height: 18px;
+  filter: drop-shadow(0 0 4px var(--btn-glow));
+}
+.touch-btn b {
+  font-size: 10px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+.touch-btn.touch-dash {
+  --btn-light: var(--orange);
+  --btn-ring: #ffc56d;
+  --btn-glow: rgba(255, 115, 0, 0.5);
+  --btn-core: #240b02;
+  --btn-glass: #521f07;
+  width: clamp(76px, 21vw, 90px);
+  color: #fff4df;
+}
+.touch-btn.touch-dash svg {
+  width: 26px;
+  height: 19px;
+}
+.touch-btn.touch-dash b {
+  font-size: 11px;
+}
+.touch-btn.pressed .touch-btn-face {
+  transform: scale(0.9);
+  filter: brightness(1.18);
+}
+.touch-btn.touch-boost.boosting {
+  box-shadow:
+    0 0 0 2px var(--cyan),
+    0 0 24px rgba(73, 228, 255, 0.72),
+    inset 0 0 16px rgba(73, 228, 255, 0.55);
+}
+.touch-btn.touch-boost.depleted .touch-btn-face {
+  opacity: 0.42;
+}
+.touch-btn.touch-dash.cooling .touch-btn-face {
+  opacity: 0.62;
+}
+.touch-btn.touch-dash.cooling {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Floating translucent overlay in fullscreen mode */
+.gamepanel:fullscreen .touch-controls,
+.gamepanel:-webkit-full-screen .touch-controls,
+.gamepanel.is-fullscreen .touch-controls {
+  grid-row: 3;
+  grid-column: 1;
+  align-self: end;
+  z-index: 25;
+  pointer-events: none;
+  background: transparent;
+  border-top: none;
+  padding: 0 max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.gamepanel:fullscreen .touch-stick-zone,
+.gamepanel:-webkit-full-screen .touch-stick-zone,
+.gamepanel.is-fullscreen .touch-stick-zone,
+.gamepanel:fullscreen .touch-actions,
+.gamepanel:-webkit-full-screen .touch-actions,
+.gamepanel.is-fullscreen .touch-actions {
+  pointer-events: auto;
+}
+.gamepanel:fullscreen .touch-stick,
+.gamepanel:-webkit-full-screen .touch-stick,
+.gamepanel.is-fullscreen .touch-stick {
+  width: clamp(96px, 24dvh, 136px);
+  background: radial-gradient(
+    circle,
+    rgba(6, 20, 34, 0.46) 0 36%,
+    rgba(16, 62, 84, 0.34) 37% 41%,
+    rgba(4, 18, 30, 0.42) 42% 100%
+  );
+  backdrop-filter: blur(2px);
+}
+.gamepanel:fullscreen .touch-btn,
+.gamepanel:-webkit-full-screen .touch-btn,
+.gamepanel.is-fullscreen .touch-btn {
+  width: clamp(60px, 15dvh, 78px);
+  background: rgba(3, 12, 22, 0.48);
+  backdrop-filter: blur(2px);
+}
+.gamepanel:fullscreen .touch-btn.touch-dash,
+.gamepanel:-webkit-full-screen .touch-btn.touch-dash,
+.gamepanel.is-fullscreen .touch-btn.touch-dash {
+  width: clamp(70px, 18dvh, 92px);
+}
+
+/* Compact landscape mobile styling (works both inline and fullscreen) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .gamepanel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  }
+  .gamepanel .champ-final-banner {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .gamepanel .scoreboard {
+    grid-row: 2;
+    grid-column: 1;
+    padding: 5px 12px;
+    gap: 8px;
+  }
+  .gamepanel .team strong {
+    font-size: 26px;
+  }
+  .gamepanel .clock strong {
+    font-size: 22px;
+  }
+  .gamepanel .arena {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .gamepanel .hud {
+    grid-row: 4;
+    grid-column: 1;
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .gamepanel .live-stats {
+    grid-row: 5;
+    grid-column: 1;
+  }
+  .gamepanel .touch-controls {
+    grid-row: 3;
+    grid-column: 1;
+    align-self: end;
+    z-index: 25;
+    pointer-events: none;
+    background: transparent;
+    border-top: none;
+    padding: 0 max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  .gamepanel .touch-stick-zone,
+  .gamepanel .touch-actions {
+    pointer-events: auto;
+  }
+  .gamepanel .touch-stick {
+    width: clamp(92px, 24dvh, 126px);
+    background: radial-gradient(
+      circle,
+      rgba(6, 20, 34, 0.46) 0 36%,
+      rgba(16, 62, 84, 0.34) 37% 41%,
+      rgba(4, 18, 30, 0.42) 42% 100%
+    );
+  }
+  .gamepanel .touch-btn {
+    width: clamp(58px, 15dvh, 72px);
+    background: rgba(3, 12, 22, 0.5);
+  }
+  .gamepanel .touch-btn.touch-dash {
+    width: clamp(68px, 18dvh, 84px);
+  }
+}
+
+/* Portrait phone polish when playing with touch controls */
+@media (orientation: portrait) and (max-width: 620px) {
+  body.touch-playing main#game {
+    padding: 8px 6px;
+  }
+  body.touch-playing .hero {
+    display: none;
+  }
+  body.touch-playing .top {
+    padding: 8px 12px;
+  }
+  .touch-controls {
+    padding: 16px 14px max(18px, env(safe-area-inset-bottom)) 14px;
+  }
+  .touch-actions {
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-stick-knob,
+  .touch-btn-face,
+  .touch-arrow {
+    transition: none;
+  }
+>>>>>>> 885b0d9 (add on-screen mobile touch controls)
 }
