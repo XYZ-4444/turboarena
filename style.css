@@ -2671,12 +2671,15 @@ canvas.result-car {
   flex-direction: column;
   gap: 4px;
 }
-.tour-hub-card h4 {
+.tour-hub-card .tour-hub-title {
+  display: block;
   margin: 0;
   font-size: 17px;
+  font-weight: 700;
   color: var(--ink);
 }
-.tour-hub-card p {
+.tour-hub-card .tour-hub-copy {
+  display: block;
   margin: 0;
   font-size: 13px;
   font-weight: 450;
@@ -2703,7 +2706,7 @@ canvas.result-car {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.tour-form-grid label {
+.tour-form-grid :is(label, .tour-color-field) {
   display: flex;
   flex-direction: column;
   gap: 4px;

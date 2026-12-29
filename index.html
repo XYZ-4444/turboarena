@@ -241,6 +241,7 @@
                 <option value="orange2">Orange / Player 4 (2v2)</option>
               </select>
               <img id="phoneQr" width="208" height="208"
+                src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
                 alt="Scan this QR code with your phone camera to open the controller" />
               <button id="copyPhone">Copy phone link</button>
             </div>
@@ -273,7 +274,6 @@
           <label for="mode">Game mode</label><select id="mode">
             <option value="bot">1 vs 1 • Computer rival</option>
             <option value="local">1 vs 1 • Local controllers</option>
-            <option value="boomerang">Boomerang · 1 vs 1 vs 1</option>
             <option value="bot2v2">2 vs 2 • Bot match (bigger arena)</option>
             <option value="local2v2">
               2 vs 2 • Local / phones (bigger arena)
@@ -324,7 +324,7 @@
         </section>
         <section id="gameCarCustomization" class="panel side car-customization" aria-labelledby="gameCarTitle">
           <h2 id="gameCarTitle">Car Customization</h2>
-          <p class="hint">Boomerang, 1v1 and 2v2 each save their own car colors.</p>
+          <p class="hint">1v1 and 2v2 each save their own car colors.</p>
         </section>
         <section class="panel side">
           <h2>Audio Settings</h2>
@@ -771,18 +771,18 @@
         <div class="tour-hub-grid">
           <button type="button" class="tour-hub-card" id="tourCardRules">
             <span class="tour-tag">01 / FORMATS</span>
-            <h4>Tournament Rules</h4>
-            <p>Single elim, double elim, round robin, overtime Golden Goal &amp; tie-break rules.</p>
+            <span class="tour-hub-title">Tournament Rules</span>
+            <span class="tour-hub-copy">Single elim, double elim, round robin, overtime Golden Goal &amp; tie-break rules.</span>
           </button>
           <button type="button" class="tour-hub-card" id="tourCardHistory">
             <span class="tour-tag">02 / ARCHIVE</span>
-            <h4>Tournament History</h4>
-            <p id="tourHubHistoryHint">Review completed brackets, champions, and your placements.</p>
+            <span class="tour-hub-title">Tournament History</span>
+            <span id="tourHubHistoryHint" class="tour-hub-copy">Review completed brackets, champions, and your placements.</span>
           </button>
           <button type="button" class="tour-hub-card" id="tourCardTrophy">
             <span class="tour-tag">03 / PRESTIGE</span>
-            <h4>Championship Trophy</h4>
-            <p id="tourHubRecordHint">Track finals reached, MVPs, and tournament goals scored.</p>
+            <span class="tour-hub-title">Championship Trophy</span>
+            <span id="tourHubRecordHint" class="tour-hub-copy">Track finals reached, MVPs, and tournament goals scored.</span>
           </button>
         </div>
       </section>
@@ -882,12 +882,13 @@
                     <option value="flame">Flame</option>
                   </select>
                 </label>
-                <label>Team color
+                <div class="tour-color-field">
+                  <span>Team color</span>
                   <div class="tour-color-row">
                     <input id="tourPlayerColor" type="color" value="#49e4ff" aria-label="Player team color" />
                     <div id="tourPlayerSwatches" class="tour-swatches"></div>
                   </div>
-                </label>
+                </div>
                 <label>P1 name
                   <input id="tourPlayerP1" type="text" maxlength="14" value="Captain" />
                 </label>
