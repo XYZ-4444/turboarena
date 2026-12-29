@@ -5605,6 +5605,8 @@ function startBrowserGame() {
     document.body.classList.toggle("drawer-open", open);
     $("settingsBtn").setAttribute("aria-expanded", String(open));
     $("settingsBtn").classList.toggle("active", open);
+    $("gameSettingsBtn")?.setAttribute("aria-expanded", String(open));
+    $("gameSettingsBtn")?.classList.toggle("active", open);
     if (!open) customizingAudio = false;
     refreshAudioScene();
   }
@@ -7660,6 +7662,8 @@ function startBrowserGame() {
       $("connectSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
     $("settingsBtn").onclick = () =>
+      setSettingsOpen(!$("settingsDrawer").classList.contains("open"));
+    $("gameSettingsBtn").onclick = () =>
       setSettingsOpen(!$("settingsDrawer").classList.contains("open"));
     $("closeSettings").onclick = () => setSettingsOpen(false);
     $("drawerBackdrop").onclick = () => setSettingsOpen(false);
