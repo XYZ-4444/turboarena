@@ -2933,7 +2933,7 @@ function startBrowserGame() {
     stickSize: 1,
     buttonSize: 1,
     leftHanded: false,
-    driftEnabled: false,
+    driftEnabled: true,
     stickX: 0,
     stickY: 0,
     actionsX: 0,
@@ -2947,7 +2947,8 @@ function startBrowserGame() {
     mobileControlPrefs.stickSize = clampPref(saved.stickSize, 0.7, 1.35, 1);
     mobileControlPrefs.buttonSize = clampPref(saved.buttonSize, 0.7, 1.35, 1);
     mobileControlPrefs.leftHanded = saved.leftHanded === true;
-    mobileControlPrefs.driftEnabled = saved.driftEnabled === true;
+    mobileControlPrefs.driftEnabled =
+      typeof saved.driftEnabled === "boolean" ? saved.driftEnabled : true;
     mobileControlPrefs.stickX = clampPref(saved.stickX, -240, 240, 0);
     mobileControlPrefs.stickY = clampPref(saved.stickY, -120, 120, 0);
     mobileControlPrefs.actionsX = clampPref(saved.actionsX, -240, 240, 0);
