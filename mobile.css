@@ -116,7 +116,7 @@
   }
   body.touch-playing .game-settings-btn {
     position: absolute;
-    left: calc(50% + clamp(38px, 6vw, 58px));
+    left: calc(50% - 230px);
     top: 54%;
     display: grid;
     width: clamp(34px, 5.2vw, 42px);
@@ -176,8 +176,8 @@
   transform: translateY(-50%);
 }
 .mobile-pause-btn {
-  left: calc(50% + 76px);
+  left: calc(50% - 180px);
 }
 .mobile-fullscreen-btn {
-  left: calc(50% + 126px);
+  left: calc(50% - 130px);
 }
