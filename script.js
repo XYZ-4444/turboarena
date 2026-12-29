@@ -2982,6 +2982,7 @@ function startBrowserGame() {
 
   function wantsTouchControls() {
     if (isPad) return false;
+    if (window.TurboArenaMobile?.active) return true;
     if (touchMode === "on") return true;
     if (touchMode === "off") return false;
     const isTouchDevice =
@@ -3125,7 +3126,7 @@ function startBrowserGame() {
   }
 
   function setupOnScreenTouchControls() {
-    if (isPad) return;
+    if (isPad || window.TurboArenaMobileRequested) return;
     const controls = $("touchControls");
     const stickZone = $("touchStickZone");
     const stickEl = $("touchStick");
@@ -7767,6 +7768,39 @@ function startBrowserGame() {
     setupArenaSelection();
     setupTournamentMode();
     setupOnScreenTouchControls();
+    window.TurboArenaMobileBridge = {
+      setTouchInput(update) {
+        if (!update || typeof update !== "object") return;
+        if (Number.isFinite(update.x)) touchState.x = Math.max(-1, Math.min(1, update.x));
+        if (Number.isFinite(update.y)) touchState.y = Math.max(-1, Math.min(1, update.y));
+        if (typeof update.boost === "boolean") touchState.boost = update.boost;
+        if (typeof update.dash === "boolean") touchState.dash = update.dash;
+        if (typeof update.drift === "boolean") touchState.drift = update.drift;
+        if (update.dashTap === true) touchState.dashTap = true;
+        if (update.clear === true) clearTouchInput();
+      },
+      setTouchVisible(show) {
+        const controls = $("touchControls");
+        touchHudCache.visible = !!show;
+        if (controls) controls.hidden = !show;
+        document.body.classList.toggle("touch-playing", !!show);
+      },
+      clearTouchInput,
+      togglePause,
+      toggleFullscreen,
+      setSettingsOpen,
+      getState() {
+        return {
+          phase,
+          matchMode,
+          time,
+          blue,
+          orange,
+          paused: phase === "paused",
+        };
+      },
+    };
+    window.dispatchEvent(new Event("turboarena:bridge-ready"));
     requestAnimationFrame(frame);
   }
   let syncQrLayout = null;
@@ -8550,6 +8584,11 @@ function startLanHost() {
       "index.html",
       "style.css",
       "script.js",
+      "mobile.js",
+      "mobile.css",
+      "mobile-controls.js",
+      "mobile-settings.js",
+      "mobile-ui.js",
       "service-worker.js",
       "manifest.webmanifest",
       "vendor/qrcode.js",

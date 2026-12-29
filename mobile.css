@@ -1,0 +1,120 @@
+/* Mobile-only responsive overrides. Desktop style.css remains unchanged. */
+@media (pointer: coarse), (max-width: 1024px) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  body.touch-playing {
+    overflow: hidden;
+  }
+  body.touch-playing main#game {
+    width: 100vw;
+    height: 100dvh;
+    padding: 0;
+    overflow: hidden;
+  }
+  body.touch-playing .top,
+  body.touch-playing .hero {
+    display: none;
+  }
+  body.touch-playing .layout {
+    width: 100vw;
+    height: 100dvh;
+    gap: 0;
+  }
+  body.touch-playing .gamepanel {
+    width: 100vw;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+  }
+  body.touch-playing .arena {
+    min-height: 0;
+  }
+  body.touch-playing .arena canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    aspect-ratio: auto;
+  }
+  body.touch-playing .hud,
+  body.touch-playing .live-stats {
+    display: none;
+  }
+  body.touch-playing .scoreboard {
+    position: absolute;
+    top: max(4px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    z-index: 30;
+    background: transparent;
+    border: none;
+  }
+  body.touch-playing .team {
+    background: transparent !important;
+  }
+  body.touch-playing .team.blue {
+    border: 1px solid rgba(73, 228, 255, 0.88);
+  }
+  body.touch-playing .team.orange {
+    border: 1px solid rgba(255, 154, 81, 0.9);
+  }
+  body.touch-playing .touch-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    background: transparent;
+    border: none;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  body.touch-playing .touch-stick-zone,
+  body.touch-playing .touch-actions {
+    pointer-events: auto;
+  }
+  body.touch-playing .touch-stick {
+    width: clamp(120px, 48dvh, 190px);
+  }
+  body.touch-playing .touch-btn {
+    width: clamp(76px, 24dvh, 108px);
+  }
+  body.touch-playing .touch-btn.touch-drift {
+    width: clamp(52px, 14dvh, 72px);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 1024px) {
+  body.touch-playing .rotate-suggestion {
+    display: grid;
+  }
+}
+
+.mobile-pause-btn,
+.mobile-fullscreen-btn {
+  position: absolute;
+  top: 50%;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #49e4ff88;
+  border-radius: 50%;
+  background: #071321d9;
+  color: #effbff;
+  font-size: 9px;
+  font-weight: 900;
+  transform: translateY(-50%);
+}
+.mobile-pause-btn {
+  left: calc(50% + 76px);
+}
+.mobile-fullscreen-btn {
+  left: calc(50% + 126px);
+}
