@@ -3448,107 +3448,6 @@ canvas.result-car {
   color: white;
   font: bold clamp(15px, 2vw, 30px) system-ui;
 }
-
-<<<<<<< HEAD
-/* Three-player match HUD. The score strip sits outside the playable canvas. */
-.trio-board, .trio-energy,
-.gamepanel.is-trio :is(.scoreboard, .boostinfo) {
-  display: none;
-}
-.gamepanel.is-trio .trio-board {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: .32em;
-  padding: .45em 0 .35em;
-  font: 900 clamp(14px, 2.4vw, 30px)/1 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  background: linear-gradient(#142236, #040917);
-}
-.trio-board > div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45em;
-  width: min(21%, 4.55em);
-  height: 1.72em;
-  transform: skewX(-12deg);
-  border-radius: .22em;
-  border: .07em solid var(--beam, #aabed8);
-  background: linear-gradient(#23364b, #060e1a 48%, #142130);
-  box-shadow: inset 0 0 .55em var(--halo, #c4deff55), 0 0 .3em var(--halo, #98bce56b);
-}
-:is(.trio-board, .trio-energy) > :first-child {
-  --beam: #47d6ff;
-  --halo: #008cffdd;
-}
-:is(.trio-board, .trio-energy) > :nth-child(2) {
-  --beam: #ffa552;
-  --halo: #ff6a00bb;
-}
-:is(.trio-board, .trio-energy) > :nth-child(3) {
-  --beam: #54ff89;
-  --halo: #06df51b3;
-}
-.trio-board :is(span, strong) {
-  transform: skewX(12deg);
-  text-shadow: 0 0 .38em var(--halo, #a1c2ff55);
-  color: white;
-}
-.trio-board span {
-  color: var(--beam);
-  font-size: .82em;
-}
-.gamepanel.is-trio .hud {
-  grid-template-columns: 1fr auto;
-}
-.is-trio .trio-energy {
-  display: flex;
-  gap: 1em;
-  min-width: 0;
-}
-.trio-energy label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  gap: .5em;
-  margin: 0;
-  color: var(--beam);
-  font-size: 12px;
-  font-weight: 900;
-}
-.trio-energy meter {
-  flex: 1;
-  min-width: 0;
-  height: 12px;
-  background: transparent;
-}
-.trio-energy meter::-webkit-meter-bar { background: #071125; border: none; }
-.trio-energy meter::-webkit-meter-optimum-value { background: var(--beam); }
-.trio-energy meter::-moz-meter-bar { background: var(--beam); }
-.pad-scoreboard.is-trio {
-  grid-template-columns: repeat(3, 1fr) 1.4fr;
-  padding: 0 5%;
-  background: linear-gradient(90deg, #47d6ff, #ffa552, #54ff89, #aabed8);
-}
-.pad-scoreboard.is-trio::before { background: #07111f; }
-.pad-scoreboard.is-trio::after { display: none; }
-.pad-scoreboard.is-trio .pad-clock { order: 1; margin: 0; }
-.pad-scoreboard.is-trio #remoteRight { color: #ffa552; }
-.pad-scoreboard.is-trio #remoteOrange { color: #54ff89; text-shadow: 0 0 .35em #06df51; }
-.pad-scoreboard.is-trio #remoteTime { font-size: min(2.5cqw, 5.4cqh); }
-@media (max-width: 760px) {
-  .gamepanel.is-trio .hud { grid-template-columns: 1fr; }
-  .gamepanel.is-trio .matchactions { grid-column: 1; justify-content: center; }
-}
-.gamepanel.is-trio .match-callout {
-  top: 1%;
-  bottom: auto;
-  font-size: clamp(10px, 1.25vw, 15px);
-  padding: .25em .65em;
-=======
 /* On-screen direct mobile touch controls (portrait deck + floating landscape overlay) */
 body.touch-playing #pitch {
   touch-action: none;
@@ -3942,5 +3841,4 @@ body.touch-playing #pitch {
   .touch-arrow {
     transition: none;
   }
->>>>>>> 885b0d9 (add on-screen mobile touch controls)
 }
